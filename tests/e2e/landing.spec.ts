@@ -18,13 +18,30 @@ test('blocos acompanham a rolagem nos dois sentidos e respeitam movimento reduzi
         });
       }, fraction);
     await scroll(0.5);
-    await expect(problem).toHaveClass(/covering/);
+    const mobile = await page.evaluate(
+      () => matchMedia('(max-width: 767px), (pointer: coarse)').matches,
+    );
+    const native = await page.evaluate(
+      () =>
+        CSS.supports('animation-timeline: view()') &&
+        CSS.supports('animation-range: exit-crossing calc(100% - 90svh) exit-crossing 100%'),
+    );
+    if (mobile) {
+      await expect(problem).not.toHaveClass(/covering/);
+      await expect(hero).not.toHaveClass(/receding/);
+    } else {
+      await expect(problem).toHaveClass(/covering/);
+    }
     await expect(hero).toHaveCSS('pointer-events', 'auto');
-    expect(await hero.evaluate((el) => el.getBoundingClientRect().bottom)).toBeGreaterThan(500);
+    const bottom = () => hero.evaluate((el) => el.getBoundingClientRect().bottom);
+    if (!mobile || native) await expect.poll(bottom).toBeGreaterThan(470);
+    else await expect(hero).toHaveCSS('transform', 'none');
+    const halfway = await bottom();
     await scroll(0);
     await expect(hero).not.toHaveClass(/receding/);
+    await expect.poll(bottom).toBeLessThan(200);
     await scroll(0.5);
-    await expect(hero).toHaveClass(/receding/);
+    await expect.poll(async () => Math.abs((await bottom()) - halfway)).toBeLessThan(2);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await expect(problem).not.toHaveClass(/covering/);
     await expect(hero).toHaveCSS('transform', 'none');

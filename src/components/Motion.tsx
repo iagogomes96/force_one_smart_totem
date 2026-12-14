@@ -19,6 +19,7 @@ export function Motion() {
       if (disposed) return;
 
       gsap.registerPlugin(ScrollTrigger);
+      ScrollTrigger.config({ ignoreMobileResize: true });
       const media = gsap.matchMedia();
       media.add(
         '(pointer: fine) and (hover: hover) and (prefers-reduced-motion: no-preference)',
@@ -308,7 +309,9 @@ export function Motion() {
 
     // Measure the next section in layout coordinates, independent of the outgoing transform.
     const sections = Array.from(document.querySelectorAll<HTMLElement>('#conteudo > section'));
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    const desktopStack = matchMedia(
+      '(min-width: 768px) and (pointer: fine) and (prefers-reduced-motion: no-preference)',
+    );
     let active = -1;
     const reset = (i: number) => {
       const section = sections[i];
@@ -321,9 +324,9 @@ export function Motion() {
     const stack = () => {
       const height = window.innerHeight;
       const line = window.scrollY + height;
-      const next = reduce.matches
-        ? -1
-        : sections.findIndex((s, i) => i > 0 && s.offsetTop > window.scrollY && s.offsetTop < line);
+      const next = sections.findIndex(
+        (s, i) => i > 0 && s.offsetTop > window.scrollY && s.offsetTop < line,
+      );
       const index = next > 0 ? next - 1 : -1;
       const progress = index < 0 ? 0 : (line - sections[next].offsetTop) / height;
       if (index !== active) {
@@ -339,12 +342,24 @@ export function Motion() {
         sections[next].style.setProperty('--cover', String(progress));
       }
     };
-    window.addEventListener('scroll', stack, { passive: true });
-    window.addEventListener('resize', stack);
-    reduce.addEventListener('change', stack);
     const layout = new ResizeObserver(stack);
-    sections.forEach((s) => layout.observe(s));
-    stack();
+    const stopStack = () => {
+      layout.disconnect();
+      window.removeEventListener('scroll', stack);
+      window.removeEventListener('resize', stack);
+      reset(active);
+      active = -1;
+    };
+    const configureStack = () => {
+      stopStack();
+      if (!desktopStack.matches) return;
+      window.addEventListener('scroll', stack, { passive: true });
+      window.addEventListener('resize', stack);
+      sections.forEach((s) => layout.observe(s));
+      stack();
+    };
+    desktopStack.addEventListener('change', configureStack);
+    configureStack();
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -407,11 +422,8 @@ export function Motion() {
     return () => {
       disposed = true;
       observer.disconnect();
-      layout.disconnect();
-      window.removeEventListener('scroll', stack);
-      window.removeEventListener('resize', stack);
-      reduce.removeEventListener('change', stack);
-      reset(active);
+      desktopStack.removeEventListener('change', configureStack);
+      stopStack();
       arrival.disconnect();
       cards.disconnect();
       window.removeEventListener('scroll', startMotion);
