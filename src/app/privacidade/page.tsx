@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { sitePath } from '@/lib/site-config';
 export const metadata: Metadata = {
   title: 'Privacidade | Force One Smart Totem',
   robots: { index: false, follow: false },
@@ -6,7 +7,7 @@ export const metadata: Metadata = {
 export default function Privacy() {
   return (
     <main className="privacy-page">
-      <a href="/">← Voltar ao Smart Totem</a>
+      <a href={sitePath('/')}>← Voltar ao Smart Totem</a>
       <h1>Privacidade e uso dos dados</h1>
       <p className="draft-note">
         Esta página descreve o tratamento implementado no formulário. A política institucional

@@ -2,7 +2,13 @@ import type { Metadata } from 'next';
 import { Manrope } from 'next/font/google';
 import { GoogleTagManager } from '@/components/GoogleTagManager';
 import './globals.css';
-const manrope = Manrope({ subsets: ['latin'], display: 'swap', variable: '--font-manrope' });
+import './experience.css';
+const manrope = Manrope({
+  subsets: ['latin'],
+  display: 'swap',
+  preload: false,
+  variable: '--font-manrope',
+});
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'),
   title: 'Force One Smart Totem | Segurança colaborativa',
@@ -20,7 +26,8 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="pt-BR" className={manrope.variable}>
-      <body>
+      {/* Browser extensions may add body attributes before hydration (e.g. cz-shortcut-listen). */}
+      <body suppressHydrationWarning>
         <GoogleTagManager />
         {children}
       </body>

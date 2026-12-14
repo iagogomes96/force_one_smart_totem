@@ -21,8 +21,8 @@ export const benefits = [
     icon: 'phone',
   },
   {
-    title: 'Até 7 dias de gravação',
-    text: 'Consulte registros anteriores, de acordo com o serviço.',
+    title: 'Gravação em nuvem',
+    text: 'Consulte as gravações pelo aplicativo.',
     icon: 'history',
   },
   {

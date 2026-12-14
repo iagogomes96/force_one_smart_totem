@@ -20,346 +20,269 @@ export function Motion() {
 
       gsap.registerPlugin(ScrollTrigger);
       const media = gsap.matchMedia();
+      media.add(
+        '(pointer: fine) and (hover: hover) and (prefers-reduced-motion: no-preference)',
+        () => {
+          const cursor = document.createElement('div');
+          cursor.className = 'signal-pointer';
+          cursor.setAttribute('aria-hidden', 'true');
+          document.body.append(cursor);
+          const followX = gsap.quickTo(cursor, 'x', { duration: 0.22, ease: 'power3.out' });
+          const followY = gsap.quickTo(cursor, 'y', { duration: 0.22, ease: 'power3.out' });
+          const trail = [0.28, 0.36, 0.44].map((duration, index) => {
+            const dot = document.createElement('div');
+            dot.className = 'signal-pointer trail';
+            dot.style.scale = String(1 - index * 0.24);
+            dot.setAttribute('aria-hidden', 'true');
+            document.body.append(dot);
+            return {
+              dot,
+              x: gsap.quickTo(dot, 'x', { duration, ease: 'power3.out' }),
+              y: gsap.quickTo(dot, 'y', { duration, ease: 'power3.out' }),
+            };
+          });
+          const cleanups = gsap.utils
+            .toArray<HTMLElement>(
+              '#hero,.atlas,.explorer,.network-stage,.application-card,.closing .button',
+            )
+            .map((panel) => {
+              const move = (event: PointerEvent) => {
+                if (event.pointerType !== 'mouse') return;
+                const rect = panel.getBoundingClientRect();
+                const x = (event.clientX - rect.left) / rect.width;
+                const y = (event.clientY - rect.top) / rect.height;
+                panel.style.setProperty('--px', String(x - 0.5));
+                panel.style.setProperty('--py', String(y - 0.5));
+                if (panel.matches('.atlas,.explorer,.network-stage')) {
+                  if (!cursor.classList.contains('live')) {
+                    gsap.set([cursor, ...trail.map(({ dot }) => dot)], {
+                      x: event.clientX,
+                      y: event.clientY,
+                    });
+                  }
+                  for (const { dot, x, y } of trail) {
+                    dot.classList.add('live');
+                    x(event.clientX);
+                    y(event.clientY);
+                  }
+                  cursor.classList.add('live');
+                  cursor.classList.toggle('over', !!(event.target as Element).closest('button'));
+                  followX(event.clientX);
+                  followY(event.clientY);
+                }
+              };
+              const leave = () => {
+                cursor.classList.remove('live');
+                trail.forEach(({ dot }) => dot.classList.remove('live'));
+                panel.style.removeProperty('--px');
+                panel.style.removeProperty('--py');
+              };
+              panel.addEventListener('pointermove', move);
+              panel.addEventListener('pointerleave', leave);
+              return () => {
+                leave();
+                panel.removeEventListener('pointermove', move);
+                panel.removeEventListener('pointerleave', leave);
+              };
+            });
+          return () => {
+            cleanups.forEach((clean) => clean());
+            cursor.remove();
+            trail.forEach(({ dot }) => dot.remove());
+          };
+        },
+      );
       revertMotion = () => media.revert();
 
       media.add('(prefers-reduced-motion: no-preference)', () => {
         const context = gsap.context(() => {
-          if (!isMobile) {
-            const heroTimeline = gsap.timeline({ defaults: { ease: 'power3.out' } });
-            heroTimeline
-              .fromTo(
-                '.hero-background-motion',
-                { autoAlpha: 0, scale: 1.015 },
-                { autoAlpha: 1, scale: 1, duration: 1.35 },
-                0,
-              )
-              .from('.hero-copy .eyebrow', { autoAlpha: 0, x: -10, duration: 0.8 }, 0.55)
-              .from('.hero-copy h1', { autoAlpha: 0, y: 26, duration: 1 }, 0.8)
-              .from('.hero-copy h1 em', { autoAlpha: 0, y: 26, duration: 1 }, 1.05)
-              .from('.hero-copy .lead', { autoAlpha: 0, y: 18, duration: 0.85 }, 1.35)
-              .from('#hero-cta', { autoAlpha: 0, y: 18, duration: 0.8 }, 1.65)
-              .from('.explore-link', { autoAlpha: 0, y: 12, duration: 0.75 }, 1.9)
-              .from(
-                ['.hero-caption', '.hero-capabilities > div', '.scroll-caption'],
-                { autoAlpha: 0, y: 10, stagger: 0.07, duration: 0.55 },
-                1.05,
-              );
-
-            gsap.to('.hero-image', {
-              y: -30,
-              ease: 'none',
-              scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: 1 },
-            });
-            gsap.to('.hero-background-motion', {
-              y: -12,
-              ease: 'none',
-              scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: 1 },
-            });
-            gsap.to('.hero-copy', {
-              autoAlpha: 0.58,
-              y: -16,
-              ease: 'none',
-              scrollTrigger: { trigger: '.hero', start: '65% top', end: 'bottom top', scrub: 1 },
-            });
-          }
-
+          const entry = (trigger: Element | string) => ({ trigger, start: 'top 93%' });
+          const panels = '.gate-photo, .atlas';
           gsap.utils
-            .toArray<HTMLElement>('.section .reveal:not(.problem-step)')
-            .forEach((element) => {
-              gsap.from(element, {
-                autoAlpha: 0,
-                y: 28,
-                duration: 0.95,
-                ease: 'power3.out',
-                scrollTrigger: {
-                  trigger: element,
-                  start: 'top 82%',
-                  once: true,
-                  invalidateOnRefresh: true,
-                },
-              });
-            });
-
-          gsap.utils.toArray<HTMLElement>('.network-map').forEach((map) => {
-            const trigger = map.closest('section') || map;
-            gsap.fromTo(
-              map.querySelectorAll('.network-lines path'),
-              { strokeDasharray: 1, strokeDashoffset: 1 },
-              {
-                strokeDashoffset: 0,
-                stagger: 0.075,
-                duration: 0.95,
-                ease: 'power1.inOut',
-                scrollTrigger: { trigger, start: 'top 72%', once: true },
-              },
-            );
-            gsap.from(map.querySelectorAll('.network-point'), {
-              autoAlpha: 0,
-              scale: 0,
-              transformOrigin: 'center',
-              stagger: 0.09,
-              duration: 0.62,
-              ease: 'power2.out',
-              scrollTrigger: { trigger, start: 'top 74%', once: true },
-            });
-            gsap.from(map.querySelectorAll('.map-labels > g'), {
-              autoAlpha: 0,
-              scale: 0.96,
-              transformOrigin: 'center',
-              stagger: 0.1,
-              duration: 0.55,
-              scrollTrigger: { trigger, start: 'top 62%', once: true },
-            });
-          });
-
-          const problemImageTimeline = gsap.timeline({
-            scrollTrigger: {
-              trigger: '.problem',
-              start: 'top top',
-              toggleActions: 'play none none reverse',
-            },
-          });
-          problemImageTimeline
-            .fromTo(
-              '.problem-image-stage',
-              { scale: () => (window.innerWidth < 768 ? 1.3 : 1.6) },
-              { scale: 1, duration: 1.25, ease: 'power2.inOut' },
+            .toArray<HTMLElement>(
+              '.section .reveal, .street .container > div:first-child, .comparison-demo, ' + panels,
             )
-            .fromTo(
-              '.problem-complete-image',
-              { autoAlpha: 0 },
-              { autoAlpha: 1, duration: 1, ease: 'power1.inOut' },
-              0.18,
-            );
-
-          const problemSteps = gsap.utils.toArray<HTMLElement>('.problem-step');
-          ScrollTrigger.create({
-            trigger: '.problem',
-            start: 'top top',
-            end: 'bottom bottom',
-            scrub: 0.8,
-            onUpdate: ({ progress }) => {
-              const active = Math.min(
-                problemSteps.length - 1,
-                Math.floor(progress * problemSteps.length),
+            .forEach((element) => {
+              const mediaPanel = element.matches(panels);
+              const centered = element.matches('.section-end, .bastian-thesis, .closing-message');
+              const parts = element.querySelectorAll(
+                ':scope > .eyebrow, :scope > h2, :scope > .lead',
               );
-              problemSteps.forEach((step, index) => {
-                step.classList.toggle('motion-active', index === active);
-                step.classList.toggle('motion-past', index < active);
+              const targets = parts.length
+                ? Array.from(element.children).filter(
+                    (child) =>
+                      !child.matches('button,.button,.switches,.explain,.applications-showcase'),
+                  )
+                : [element];
+              const timeline = gsap.timeline({
+                scrollTrigger: entry(
+                  element.matches('.bastian-thesis')
+                    ? '.pillars'
+                    : element.matches('#aplicativo .section-end')
+                      ? '.tour'
+                      : element,
+                ),
               });
-            },
-          });
-
-          const productBenefits = gsap.utils.toArray<HTMLElement>('.product-visual .benefit');
-          const productRevealOrder = [0, 2, 1, 4, 3]
-            .map((index) => productBenefits[index])
-            .filter(Boolean);
-          productRevealOrder[0]?.classList.add('is-revealed');
-          ScrollTrigger.create({
-            trigger: '.product',
-            start: 'top top',
-            end: 'bottom bottom',
-            scrub: 0.8,
-            onUpdate: ({ progress }) => {
-              const revealedCount = Math.min(
-                productRevealOrder.length,
-                Math.floor(progress * productRevealOrder.length) + 1,
-              );
-              productRevealOrder.forEach((benefit, index) => {
-                benefit.classList.toggle('is-revealed', index < revealedCount);
+              targets.forEach((part, i) => {
+                const title = part.matches('h2');
+                timeline.from(
+                  part,
+                  {
+                    opacity: 0,
+                    x: centered ? 0 : mediaPanel ? 34 : -26,
+                    y: centered ? 18 : 0,
+                    duration: part.matches('.eyebrow') ? 0.4 : mediaPanel ? 0.9 : title ? 0.7 : 0.6,
+                    ease: 'power3.out',
+                  },
+                  i * 0.1,
+                );
+                if (title) {
+                  // Reveal the rendered lines without splitting or rewriting accessible text.
+                  const height = parseFloat(getComputedStyle(part).lineHeight);
+                  const count = Math.max(1, Math.round(part.clientHeight / height) || 1);
+                  const mask = (progress: number) =>
+                    'polygon(' +
+                    Array.from({ length: count }, (_, line) => {
+                      const top = (line * 100) / count;
+                      const bottom =
+                        top + (100 / count) * Math.min(1, Math.max(0, progress - line * 0.14));
+                      return (
+                        '-5% ' +
+                        top +
+                        '%,105% ' +
+                        top +
+                        '%,105% ' +
+                        bottom +
+                        '%,-5% ' +
+                        bottom +
+                        '%'
+                      );
+                    }).join(',') +
+                    ')';
+                  const state = { progress: 0 };
+                  timeline.to(
+                    state,
+                    {
+                      progress: 1 + (count - 1) * 0.14,
+                      duration: 0.68,
+                      ease: 'power2.out',
+                      onUpdate: () => {
+                        (part as HTMLElement).style.clipPath = mask(state.progress);
+                      },
+                      onComplete: () => {
+                        (part as HTMLElement).style.clipPath = '';
+                      },
+                    },
+                    i * 0.1,
+                  );
+                }
               });
-            },
+            });
+          gsap.from('.stat-number em', {
+            scale: 0.5,
+            opacity: 0,
+            display: 'inline-block',
+            stagger: 0.13,
+            duration: 0.5,
+            ease: 'back.out(1.5)',
+            scrollTrigger: entry('.stats'),
           });
-
-          gsap.fromTo(
-            '.numbers-media .section-connections',
-            { autoAlpha: 0.2 },
-            {
-              autoAlpha: 0.72,
-              duration: 1.2,
-              scrollTrigger: { trigger: '.numbers', start: 'top 72%', once: true },
-            },
-          );
-          gsap.utils.toArray<HTMLElement>('[data-count]').forEach((element, index) => {
+          const counts = gsap.utils.toArray<HTMLElement>('[data-count]');
+          const format = new Intl.NumberFormat('pt-BR');
+          const duration = 3;
+          const progression = gsap.timeline({
+            scrollTrigger: { trigger: '.stats', start: 'top 78%' },
+            defaults: { ease: 'none' },
+          });
+          counts.forEach((element, index) => {
             const counter = { value: 0 };
             element.textContent = '0';
-            gsap.to(counter, {
-              value: Number(element.dataset.count),
-              duration: 2.2,
-              delay: index * 0.3,
-              ease: 'power2.out',
-              scrollTrigger: { trigger: '.stats', start: 'top 60%', once: true },
-              onUpdate: () => {
-                element.textContent = Math.round(counter.value).toLocaleString('pt-BR');
+            const delay = index * 0.14;
+            progression.to(
+              counter,
+              {
+                value: Number(element.dataset.count),
+                duration: duration - delay,
+                ease: 'sine.inOut',
+                onUpdate: () => {
+                  element.textContent = format.format(Math.round(counter.value));
+                },
               },
-            });
+              delay,
+            );
           });
+          // Use the same clock for the photography, route drawing and point lights.
+          progression
+            .fromTo(
+              '.city-lights',
+              { filter: 'grayscale(1) brightness(0.55)' },
+              { filter: 'grayscale(0) brightness(1.24)', duration, ease: 'sine.inOut' },
+              0,
+            )
+            .fromTo(
+              '.numbers-media path',
+              { strokeDashoffset: 1 },
+              {
+                strokeDashoffset: 0,
+                duration: 0.34,
+                stagger: { amount: 2.32, ease: 'sine.inOut' },
+              },
+              0.12,
+            )
+            .fromTo(
+              '.city-node',
+              { opacity: 0, scale: 0.35, transformOrigin: 'center' },
+              {
+                opacity: 1,
+                scale: 1,
+                stagger: { amount: 2.55, ease: 'sine.inOut' },
+                duration: 0.42,
+                ease: 'power2.out',
+              },
+              0.03,
+            )
+            .fromTo(
+              '.numbers-map-label',
+              { opacity: 0, y: 6 },
+              { opacity: 1, y: 0, duration: 0.46, stagger: 0.84 },
+              0.64,
+            );
           gsap.from('.stat', {
             autoAlpha: 0,
             y: 18,
             stagger: 0.12,
             duration: 0.7,
             ease: 'power3.out',
-            scrollTrigger: { trigger: '.stats', start: 'top 72%', once: true },
+            scrollTrigger: entry('.stats'),
           });
 
-          const collaborativeTimeline = gsap.timeline({
-            scrollTrigger: { trigger: '.collaborative-map', start: 'top 68%', once: true },
+          gsap.from('.faq-item > h3', {
+            opacity: 0,
+            x: -20,
+            duration: 0.46,
+            stagger: 0.08,
+            scrollTrigger: entry('.faq-layout'),
           });
-          collaborativeTimeline
-            .fromTo(
-              '.collaborative-map .section-connections',
-              { autoAlpha: 0, scale: 1.005 },
-              { autoAlpha: 1, scale: 1.02, duration: 0.7, delay: 0.5, ease: 'power2.out' },
-            )
-            .from(
-              [
-                '.collaborative-map .tag-condo',
-                '.collaborative-map .tag-home',
-                '.collaborative-map .tag-company',
-                '.collaborative-map .tag-shop',
-              ],
-              {
-                autoAlpha: 0,
-                scale: 0.88,
-                transformOrigin: 'center',
-                stagger: 0.3,
-                duration: 0.45,
-                ease: 'power2.out',
-              },
-              '>-0.05',
-            );
-          gsap.from('.collaborative-map .map-note', {
-            autoAlpha: 0,
-            y: 12,
-            duration: 0.65,
-            scrollTrigger: { trigger: '.collaborative-map', start: 'center 66%', once: true },
+          gsap.from('.skyline .street-photo', {
+            opacity: 0.12,
+            scale: 1.12,
+            duration: 1.45,
+            ease: 'power2.out',
+            scrollTrigger: entry('.skyline'),
           });
-
-          gsap.from('.bastian-core', {
-            autoAlpha: 0,
-            scale: 0.88,
+          gsap.from('.skyline .final-render', {
+            opacity: 0,
+            y: 36,
             duration: 0.9,
             ease: 'power3.out',
-            scrollTrigger: { trigger: '.bastian-system', start: 'top 72%', once: true },
+            scrollTrigger: entry('.skyline'),
           });
-          gsap.from('.orbit-label', {
-            autoAlpha: 0,
-            scale: 0.94,
-            stagger: 0.21,
-            duration: 0.85,
-            scrollTrigger: { trigger: '.bastian-system', start: 'top 66%', once: true },
-          });
-          gsap.to('.orbit-one', { rotation: 360, duration: 32, repeat: -1, ease: 'none' });
-          gsap.to('.orbit-two', { rotation: -360, duration: 38, repeat: -1, ease: 'none' });
-          gsap.to('.bastian-core', {
-            scale: 1.025,
-            filter: 'drop-shadow(0 0 22px rgba(57,232,121,.3))',
-            duration: 1.55,
-            repeat: -1,
-            yoyo: true,
-            ease: 'power2.inOut',
-          });
-
-          gsap.from('.ecosystem-center', {
-            autoAlpha: 0,
-            scale: 0.88,
-            duration: 0.85,
-            ease: 'power3.out',
-            scrollTrigger: { trigger: '.ecosystem-diagram', start: 'top 72%', once: true },
-          });
-          gsap.from('.program', {
-            autoAlpha: 0,
-            scale: 0.94,
-            stagger: 0.22,
-            duration: 0.72,
-            ease: 'power2.out',
-            scrollTrigger: { trigger: '.ecosystem-diagram', start: 'top 65%', once: true },
-          });
-          gsap.from('.ecosystem-node', {
-            autoAlpha: 0,
-            scale: 0.94,
-            stagger: 0.28,
-            duration: 0.85,
-            ease: 'power2.out',
-            scrollTrigger: { trigger: '.ecosystem-diagram', start: 'top 68%', once: true },
-          });
-          gsap.from('.legal-note', {
-            autoAlpha: 0,
-            duration: 0.55,
-            scrollTrigger: { trigger: '.legal-note', start: 'top 88%', once: true },
-          });
-
-          gsap.fromTo(
-            '.applications-ambient',
-            { autoAlpha: 0 },
-            {
-              autoAlpha: 0.7,
-              duration: 1,
-              scrollTrigger: { trigger: '.applications', start: 'top 76%', once: true },
-            },
-          );
-          gsap.from('.application-card', {
-            autoAlpha: 0,
-            y: 18,
-            stagger: 0.19,
-            duration: 1,
-            ease: 'power3.out',
-            scrollTrigger: { trigger: '.application-grid', start: 'top 82%', once: true },
-          });
-
-          gsap.from('.app-screens', {
-            autoAlpha: 0,
-            x: 45,
-            rotation: 2,
-            duration: 1.5,
-            ease: 'power3.out',
-            scrollTrigger: { trigger: '.app-visual', start: 'top 78%', once: true },
-          });
-          gsap.to('.app-screens', {
-            y: -18,
-            ease: 'none',
-            scrollTrigger: {
-              trigger: '.app-access',
-              start: 'top bottom',
-              end: 'bottom top',
-              scrub: 1,
-            },
-          });
-          gsap.from('.app-features > div', {
-            autoAlpha: 0,
-            y: 12,
-            stagger: 0.08,
-            duration: 0.6,
-            scrollTrigger: { trigger: '.app-features', start: 'top 86%', once: true },
-          });
-
-          gsap.from('.conversion .section-background-image', {
-            autoAlpha: 0.4,
-            duration: 1,
-            scrollTrigger: { trigger: '.conversion', start: 'top 72%', once: true },
-          });
-          const closingTimeline = gsap.timeline({
-            scrollTrigger: { trigger: '.closing', start: 'top 70%', once: true },
-          });
-          closingTimeline
-            .from('.closing-visual', {
-              autoAlpha: 0,
-              scale: 0.98,
-              duration: 1.35,
-              ease: 'power3.out',
-            })
-            .from(
-              '.closing .button',
-              { scale: 0.985, duration: 0.22, repeat: 1, yoyo: true, ease: 'power2.inOut' },
-              '-=0.2',
-            );
-          gsap.from('.footer-grid', {
-            autoAlpha: 0,
+          gsap.from('.footer-brand,.footer-content nav > *, .footer-bottom', {
+            opacity: 0,
             y: 10,
-            duration: 0.5,
-            ease: 'power3.out',
-            scrollTrigger: { trigger: '.footer', start: 'top 94%', once: true },
+            stagger: 0.07,
+            duration: 0.4,
+            scrollTrigger: entry('.footer'),
           });
         });
 
@@ -370,6 +293,9 @@ export function Motion() {
         return () => {
           window.removeEventListener('load', refresh);
           context.revert();
+          document
+            .querySelectorAll<HTMLElement>('main h2')
+            .forEach((el) => (el.style.clipPath = ''));
         };
       });
 
@@ -380,6 +306,84 @@ export function Motion() {
       });
     };
 
+    // Measure the next section in layout coordinates, independent of the outgoing transform.
+    const sections = Array.from(document.querySelectorAll<HTMLElement>('#conteudo > section'));
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    let active = -1;
+    const reset = (i: number) => {
+      const section = sections[i];
+      if (!section) return;
+      section.style.removeProperty('--retreat');
+      section.classList.remove('receding');
+      sections[i + 1]?.classList.remove('covering');
+      sections[i + 1]?.style.removeProperty('--cover');
+    };
+    const stack = () => {
+      const height = window.innerHeight;
+      const line = window.scrollY + height;
+      const next = reduce.matches
+        ? -1
+        : sections.findIndex((s, i) => i > 0 && s.offsetTop > window.scrollY && s.offsetTop < line);
+      const index = next > 0 ? next - 1 : -1;
+      const progress = index < 0 ? 0 : (line - sections[next].offsetTop) / height;
+      if (index !== active) {
+        reset(active);
+        active = index;
+        if (index >= 0) {
+          sections[index].classList.add('receding');
+          sections[next].classList.add('covering');
+        }
+      }
+      if (index >= 0) {
+        sections[index].style.setProperty('--retreat', String(progress));
+        sections[next].style.setProperty('--cover', String(progress));
+      }
+    };
+    window.addEventListener('scroll', stack, { passive: true });
+    window.addEventListener('resize', stack);
+    reduce.addEventListener('change', stack);
+    const layout = new ResizeObserver(stack);
+    sections.forEach((s) => layout.observe(s));
+    stack();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          entry.target.classList.toggle('in-view', entry.isIntersecting);
+          if (
+            entry.isIntersecting &&
+            (!entry.target.matches('#aplicacoes') || entry.intersectionRatio >= 0.06)
+          )
+            entry.target.classList.add('entered');
+        }
+      },
+      { threshold: 0.06 },
+    );
+    document
+      .querySelectorAll(
+        'main section,.gate-photo,.stats,.explorer,.region-art,.skyline,.network-stage,.tour',
+      )
+      .forEach((el) => observer.observe(el));
+    const signal = document.querySelector('.skyline-start');
+    const arrival = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        entry.target.closest('.skyline')?.classList.add('transmitting');
+        arrival.disconnect();
+      },
+      { rootMargin: '0px 0px -8% 0px' },
+    );
+    if (signal) arrival.observe(signal);
+    const cards = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          entry.target.classList.add('entered');
+          cards.unobserve(entry.target);
+        }
+      },
+      { rootMargin: '0px 0px -84px', threshold: 0.1 },
+    );
+    document.querySelectorAll('.application-card').forEach((card) => cards.observe(card));
     const startMotion = () => {
       window.removeEventListener('scroll', startMotion);
       window.removeEventListener('pointerdown', startMotion);
@@ -388,7 +392,11 @@ export function Motion() {
     };
 
     const isMobile = window.matchMedia('(max-width: 767px)').matches;
-    if (isMobile) {
+    if (
+      isMobile &&
+      !window.scrollY &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
       window.addEventListener('scroll', startMotion, { once: true, passive: true });
       window.addEventListener('pointerdown', startMotion, { once: true, passive: true });
       window.addEventListener('keydown', startMotion, { once: true });
@@ -398,6 +406,14 @@ export function Motion() {
 
     return () => {
       disposed = true;
+      observer.disconnect();
+      layout.disconnect();
+      window.removeEventListener('scroll', stack);
+      window.removeEventListener('resize', stack);
+      reduce.removeEventListener('change', stack);
+      reset(active);
+      arrival.disconnect();
+      cards.disconnect();
       window.removeEventListener('scroll', startMotion);
       window.removeEventListener('pointerdown', startMotion);
       window.removeEventListener('keydown', startMotion);

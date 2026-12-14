@@ -1,15 +1,17 @@
 'use client';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowUpRight, Check, X } from 'lucide-react';
+import { ArrowRight, Check, X } from 'lucide-react';
 import { projectTypes } from '@/lib/content';
 import { maskPhone, validateLead, type FieldErrors, type LeadFields } from '@/lib/leads';
 import { track } from '@/lib/analytics';
 import { buildWhatsAppUrl, siteConfig, sitePath } from '@/lib/site-config';
 export function LeadModal({
   onClose,
+  initialType,
   returnFocusTo,
 }: {
   onClose: () => void;
+  initialType: string;
   returnFocusTo: HTMLElement | null;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -17,13 +19,12 @@ export function LeadModal({
     name: '',
     whatsapp: '',
     city: '',
-    projectType: '',
+    projectType: initialType,
   });
   const [errors, setErrors] = useState<FieldErrors>({});
   const [status, setStatus] = useState<'idle' | 'sending' | 'success'>('idle');
   const [whatsappUrl, setWhatsAppUrl] = useState('');
   const started = useRef(false);
-  const redirectTimer = useRef<number | null>(null);
   useEffect(() => {
     const previous = returnFocusTo || (document.activeElement as HTMLElement);
     const dialog = ref.current;
@@ -33,7 +34,6 @@ export function LeadModal({
     return () => {
       dialog?.close();
       document.body.style.overflow = before;
-      if (redirectTimer.current) window.clearTimeout(redirectTimer.current);
       requestAnimationFrame(() => previous?.focus());
     };
   }, [returnFocusTo]);
@@ -64,8 +64,6 @@ export function LeadModal({
     track('lead_submit_success');
     setWhatsAppUrl(destination);
     setStatus('success');
-    track('lead_whatsapp_redirect');
-    redirectTimer.current = window.setTimeout(() => window.location.assign(destination), 900);
   }
   return (
     <dialog
@@ -105,12 +103,13 @@ export function LeadModal({
               O próximo ponto
               <br /> <em>começa com você.</em>
             </h2>
-            <p>
-              Estamos abrindo o WhatsApp com uma mensagem pronta para você enviar à equipe Force
-              One.
-            </p>
-            <a className="button" href={whatsappUrl}>
-              Continuar no WhatsApp <ArrowUpRight size={18} />
+            <p>Confira a mensagem no WhatsApp e envie quando quiser.</p>
+            <a
+              className="button"
+              href={whatsappUrl}
+              onClick={() => track('lead_whatsapp_redirect')}
+            >
+              Continuar no WhatsApp <ArrowRight size={18} />
             </a>
           </div>
         ) : (
@@ -177,8 +176,8 @@ export function LeadModal({
                 <input id="website" name="website" tabIndex={-1} autoComplete="off" />
               </div>
               <button className="button submit-button" disabled={status === 'sending'}>
-                {status === 'sending' ? 'Enviando…' : 'Solicitar contato'}
-                <ArrowUpRight size={20} />
+                {status === 'sending' ? 'Enviando…' : 'Preparar mensagem'}
+                <ArrowRight size={20} />
               </button>
               <p className="form-privacy">
                 Seus dados serão usados para preparar o contato pelo WhatsApp e medir esta
