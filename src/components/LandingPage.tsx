@@ -20,7 +20,6 @@ import {
   ShieldCheck,
   MessageCircle,
   Instagram,
-  ExternalLink,
 } from 'lucide-react';
 import { AppTour } from './AppTour';
 import { LeadModal } from './LeadModal';
@@ -698,10 +697,12 @@ export default function LandingPage() {
         <div className="container footer-grid">
           <a className="footer-brand" href="#hero" aria-label="Voltar ao início">
             <Image
-              src={assetPath('/assets/logo-force-one.webp')}
+              src={assetPath('/assets/brand-640.webp')}
               alt="Force One Security & Technology"
-              width={330}
-              height={86}
+              width={640}
+              height={152}
+              loading="eager"
+              fetchPriority="low"
             />
           </a>
           <div className="footer-content">
@@ -735,8 +736,15 @@ export default function LandingPage() {
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                Desenvolvido por <strong>Nebulabs</strong>
-                <ExternalLink size={15} />
+                <span>Desenvolvido por</span>
+                <Image
+                  src={assetPath('/assets/nebulabs-logo.svg')}
+                  alt="Nebulabs"
+                  width={120}
+                  height={30}
+                  loading="eager"
+                  fetchPriority="low"
+                />
               </a>
             </div>
           </div>

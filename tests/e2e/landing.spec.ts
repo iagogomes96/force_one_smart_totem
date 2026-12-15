@@ -18,32 +18,26 @@ test('blocos acompanham a rolagem nos dois sentidos e respeitam movimento reduzi
         });
       }, fraction);
     await scroll(0.5);
-    const mobile = await page.evaluate(
-      () => matchMedia('(max-width: 767px), (pointer: coarse)').matches,
-    );
     const native = await page.evaluate(
       () =>
         CSS.supports('animation-timeline: view()') &&
         CSS.supports('animation-range: exit-crossing calc(100% - 90svh) exit-crossing 100%'),
     );
-    if (mobile) {
-      await expect(problem).not.toHaveClass(/covering/);
-      await expect(hero).not.toHaveClass(/receding/);
-    } else {
-      await expect(problem).toHaveClass(/covering/);
+    for (const section of [hero, problem]) {
+      await expect(section).toHaveCSS('border-top-left-radius', '0px');
+      await expect(section).toHaveCSS('opacity', '1');
+      expect(await section.evaluate((el) => el.getBoundingClientRect().width)).toBe(width);
     }
     await expect(hero).toHaveCSS('pointer-events', 'auto');
     const bottom = () => hero.evaluate((el) => el.getBoundingClientRect().bottom);
-    if (!mobile || native) await expect.poll(bottom).toBeGreaterThan(470);
+    if (native) await expect.poll(bottom).toBeGreaterThan(470);
     else await expect(hero).toHaveCSS('transform', 'none');
     const halfway = await bottom();
     await scroll(0);
-    await expect(hero).not.toHaveClass(/receding/);
-    await expect.poll(bottom).toBeLessThan(200);
+    await expect.poll(bottom).toBeLessThan(390);
     await scroll(0.5);
     await expect.poll(async () => Math.abs((await bottom()) - halfway)).toBeLessThan(2);
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await expect(problem).not.toHaveClass(/covering/);
     await expect(hero).toHaveCSS('transform', 'none');
     await page.emulateMedia({ reducedMotion: 'no-preference' });
   }
@@ -423,6 +417,59 @@ test('ecossistema destaca a rota sem trocar a seleção até o clique', async ({
   await page.mouse.move(0, 0);
   await expect(art.locator('g').nth(2)).toHaveClass('powered');
   await expect(page.locator('#program-info strong')).toHaveText('Olho de Hórus');
+});
+
+test('a base do totem aparece antes de ficar atrás dos cards', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    const section = page.locator('#aplicacoes');
+    await section.evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+    await expect(section).toHaveClass(/cards-visible/);
+    const image = section.locator('.applications-showcase > img');
+    const bottom = () =>
+      image.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const stage = el.parentElement!;
+        const grid = stage.closest('section')!.querySelector('.application-grid')!;
+        return box.bottom - grid.getBoundingClientRect().top;
+      });
+    // Sample the short interval between the slide-in and the first card,
+    // independently of polling delays on slower browsers.
+    await image.evaluate((el) => {
+      for (const animation of el.getAnimations()) {
+        animation.pause();
+        animation.currentTime = 1400;
+      }
+    });
+    await expect(image).toHaveCSS('opacity', '1');
+    await expect(image.locator('..')).toHaveCSS('clip-path', 'none');
+    expect(await bottom()).toBeLessThanOrEqual(1);
+    await image.evaluate((el) => el.getAnimations().forEach((animation) => animation.play()));
+    await expect.poll(bottom).toBeGreaterThan(100);
+  }
+});
+
+test('rodapé disponível ao entrar pelo link direto e voltar ao fim no celular', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#footer');
+  const footer = page.locator('#footer');
+  await expect(footer).toBeInViewport();
+  const credit = footer.getByRole('link', { name: 'Desenvolvido por Nebulabs' });
+  await expect(credit).toHaveAttribute('href', siteConfig.links.nebulabsUrl);
+  await expect(credit.locator('img')).toHaveJSProperty('complete', true);
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+  await page.setViewportSize({ width: 390, height: 745 });
+  await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+  await expect(credit).toBeInViewport();
+  for (const node of await footer.locator('.footer-brand, nav > *, .footer-bottom').all()) {
+    await expect(node).toHaveCSS('opacity', '1');
+  }
+  await footer.getByRole('button', { name: 'Contato' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
 });
 
 test('aplicações sincronizam as luzes com os cards e destacam o cenário selecionado', async ({

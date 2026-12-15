@@ -278,13 +278,6 @@ export function Motion() {
             ease: 'power3.out',
             scrollTrigger: entry('.skyline'),
           });
-          gsap.from('.footer-brand,.footer-content nav > *, .footer-bottom', {
-            opacity: 0,
-            y: 10,
-            stagger: 0.07,
-            duration: 0.4,
-            scrollTrigger: entry('.footer'),
-          });
         });
 
         const refresh = () => ScrollTrigger.refresh();
@@ -307,59 +300,6 @@ export function Motion() {
       });
     };
 
-    // Measure the next section in layout coordinates, independent of the outgoing transform.
-    const sections = Array.from(document.querySelectorAll<HTMLElement>('#conteudo > section'));
-    const desktopStack = matchMedia(
-      '(min-width: 768px) and (pointer: fine) and (prefers-reduced-motion: no-preference)',
-    );
-    let active = -1;
-    const reset = (i: number) => {
-      const section = sections[i];
-      if (!section) return;
-      section.style.removeProperty('--retreat');
-      section.classList.remove('receding');
-      sections[i + 1]?.classList.remove('covering');
-      sections[i + 1]?.style.removeProperty('--cover');
-    };
-    const stack = () => {
-      const height = window.innerHeight;
-      const line = window.scrollY + height;
-      const next = sections.findIndex(
-        (s, i) => i > 0 && s.offsetTop > window.scrollY && s.offsetTop < line,
-      );
-      const index = next > 0 ? next - 1 : -1;
-      const progress = index < 0 ? 0 : (line - sections[next].offsetTop) / height;
-      if (index !== active) {
-        reset(active);
-        active = index;
-        if (index >= 0) {
-          sections[index].classList.add('receding');
-          sections[next].classList.add('covering');
-        }
-      }
-      if (index >= 0) {
-        sections[index].style.setProperty('--retreat', String(progress));
-        sections[next].style.setProperty('--cover', String(progress));
-      }
-    };
-    const layout = new ResizeObserver(stack);
-    const stopStack = () => {
-      layout.disconnect();
-      window.removeEventListener('scroll', stack);
-      window.removeEventListener('resize', stack);
-      reset(active);
-      active = -1;
-    };
-    const configureStack = () => {
-      stopStack();
-      if (!desktopStack.matches) return;
-      window.addEventListener('scroll', stack, { passive: true });
-      window.addEventListener('resize', stack);
-      sections.forEach((s) => layout.observe(s));
-      stack();
-    };
-    desktopStack.addEventListener('change', configureStack);
-    configureStack();
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -393,6 +333,7 @@ export function Motion() {
         for (const entry of entries) {
           if (!entry.isIntersecting) continue;
           entry.target.classList.add('entered');
+          entry.target.closest('#aplicacoes')?.classList.add('cards-visible');
           cards.unobserve(entry.target);
         }
       },
@@ -422,8 +363,6 @@ export function Motion() {
     return () => {
       disposed = true;
       observer.disconnect();
-      desktopStack.removeEventListener('change', configureStack);
-      stopStack();
       arrival.disconnect();
       cards.disconnect();
       window.removeEventListener('scroll', startMotion);
